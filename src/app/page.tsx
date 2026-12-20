@@ -1,19 +1,27 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
+  Apple,
   ArrowRight,
+  Banknote,
   Bookmark,
   BookOpen,
   Check,
   ChevronLeft,
   CircleHelp,
+  CloudSun,
   CodeXml,
+  Coins,
   Copy,
   Download,
   ExternalLink,
   FileUp,
+  Gamepad2,
+  Globe,
+  GraduationCap,
   KeyRound,
   LayoutGrid,
+  Library,
   Link2,
   List,
   LockKeyholeOpen,
@@ -36,6 +44,15 @@ import {
   SiFigma,
   SiHuggingface,
   SiAppstore,
+  SiYcombinator,
+  SiDevdotto,
+  SiDocker,
+  SiRust,
+  SiRubygems,
+  SiPackagist,
+  SiNuget,
+  SiApachemaven,
+  SiHomebrew,
 } from "react-icons/si";
 import { catalog, match, Operation, snippet } from "@/core/requests";
 import { Reports, importSpec, Report, Visual, saveFile } from "./reports";
@@ -52,6 +69,23 @@ const brands = [
   SiFigma,
   SiHuggingface,
   SiAppstore,
+  SiYcombinator,
+  SiDevdotto,
+  SiDocker,
+  SiRust,
+  SiRubygems,
+  SiPackagist,
+  SiNuget,
+  SiApachemaven,
+  SiHomebrew,
+  Library,
+  Coins,
+  Banknote,
+  CloudSun,
+  Globe,
+  GraduationCap,
+  Apple,
+  Gamepad2,
 ];
 const colors = [
   "var(--ink)",
@@ -66,6 +100,23 @@ const colors = [
   "#9862ef",
   "#ffb500",
   "#208afb",
+  "#ff6600",
+  "#3b49df",
+  "#1d63ed",
+  "#f4661b",
+  "#e9573f",
+  "#f28d1a",
+  "#004880",
+  "#c12a2c",
+  "#f9b44c",
+  "#4285f4",
+  "#8dc63f",
+  "#0f766e",
+  "#0ea5e9",
+  "var(--ink)",
+  "#a1121c",
+  "#00a54f",
+  "#e3350d",
 ];
 const desc = [
   "Repositories, issues, and commits",
@@ -80,6 +131,23 @@ const desc = [
   "Files, nodes, and rendered images",
   "Models, datasets, and search",
   "App details and store metadata",
+  "Stories, comments, and search",
+  "Articles, tags, and authors",
+  "Image repositories and tags",
+  "Rust crate metadata and versions",
+  "Ruby gem metadata and versions",
+  "PHP package metadata and versions",
+  ".NET package search and metadata",
+  "Java artifact search and versions",
+  "Formula and cask metadata",
+  "Books, volumes, and search",
+  "Coin prices, markets, and charts",
+  "ECB reference exchange rates",
+  "Weather forecasts by coordinates",
+  "Country profiles and regions",
+  "Scholarly works and authors",
+  "Food products and nutrition",
+  "Pokémon species and game data",
 ];
 const cards = Object.entries(catalog).map(([key, [name, sample]], i) => ({
   key,
@@ -91,10 +159,13 @@ const cards = Object.entries(catalog).map(([key, [name, sample]], i) => ({
   domain: sample.split("/")[0].replace(/^(www|en|open)\./, ""),
   auth:
     (
-      { youtube: "API key", spotify: "OAuth", figma: "Token" } as Record<
-        string,
-        string
-      >
+      {
+        youtube: "API key",
+        spotify: "OAuth",
+        figma: "Token",
+        googlebooks: "Optional key",
+        coingecko: "Optional key",
+      } as Record<string, string>
     )[key] || "No auth",
   count: match(sample).ops.length,
 }));
