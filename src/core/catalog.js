@@ -555,7 +555,7 @@ providers.frankfurter = [
   () => [
     ["Latest rates", "https://api.frankfurter.dev/v1/latest?base=EUR", fxDocs],
     ["Historical rates", "https://api.frankfurter.dev/v1/{YYYY-MM-DD}?base=EUR&symbols={currency}", fxDocs],
-    ["Convert an amount", "https://api.frankfurter.dev/v1/latest?amount={amount}&from={currency}&to={currency}", fxDocs],
+    ["Convert an amount", "https://api.frankfurter.dev/v1/latest?amount={amount}&from={fromCurrency}&to={toCurrency}", fxDocs],
   ],
 ];
 providers.openmeteo = [

@@ -1,41 +1,95 @@
 # One API
 
-One API is a single-page, browser-side developer workspace built with Next.js 16 (App Router, Turbopack), React 19 and Tailwind CSS 4. It does three things, and it does all of them locally in your browser:
+One API catches API changes that would break existing clients, before you ship them. It also turns an OpenAPI file into a TypeScript client or Postman collection, and turns a website URL into API requests you can run. Specs are processed locally, with no account or upload.
 
-1. **API Explorer** — paste a website URL and it matches the host against a built-in catalog of 29 providers (GitHub, YouTube, Spotify, Wikipedia, npm, PyPI, Open Library, Stack Overflow, GitLab, Figma, Hugging Face, App Store, Hacker News, DEV, Docker Hub, crates.io, RubyGems, Packagist, NuGet, Maven Central, Homebrew, Google Books, CoinGecko, Frankfurter, Open-Meteo, REST Countries, OpenAlex, Open Food Facts and PokéAPI). You get ready-to-run GET requests for that exact page, rendered as cURL, JavaScript, Python or plain HTTP snippets, along with each provider's auth requirements and rate-limit guidance linked to official docs.
-2. **OpenAPI import** — load an OpenAPI 3.x or Swagger 2.0 document (JSON or YAML, up to 5 MiB) and read its operations locally. External `$ref` URLs are never fetched; a spec is limited to 2,500 operations and 4 million characters of output.
-3. **Visual Identity** — paste raw stylesheet text or the JSON report produced by `public/inspector.js` (up to 1 MiB) and get a browser-normalized inventory of colors, typography, spacing, shape and motion, or an exportable visual-identity specification with contrast-graded palette.
+Built with Next.js 16, React 19 and Tailwind CSS 4.
 
-Saved providers, dark mode and search state persist in `localStorage`. The app makes no network requests of its own and ships no analytics — the only requests anywhere on screen are the ones you copy and run yourself.
+## What you can do
 
-Every request URL in the catalog was tested live and returned valid JSON before being added, and every card links the provider's own documentation and policy page. Rate-limit notes are deliberately conservative and services change their limits often — check the linked policy before automating anything.
+### Check a pull request for breaking changes
 
-## Requirements
+Open **Contracts**, add the current and proposed spec, and get each change marked breaking, review or safe, plus a suggested version bump. **Copy for PR** gives you the result as Markdown.
 
-- Node.js ≥ 20.9 (verified on Node 24.23 with npm 11)
+The check knows which side of the API a change is on. Adding an enum value to a request is safe, while adding one to a response needs review because clients may not handle it. It covers operations, parameters, bodies, responses, nested schemas, limits and authentication, for OpenAPI 3.x and Swagger 2.0.
 
-## Commands
+The same check runs from the command line:
 
 ```bash
-npm ci           # reproducible install (package-lock.json is committed)
-npm run dev      # dev server; Turbopack is Next 16's default bundler
-npm run build    # production build
-npm start        # serve the production build
-npm run lint
-npm run typecheck
+npm run one-api -- diff old.yaml new.yaml
+npm run one-api -- diff old.yaml new.yaml --format markdown --fail-on review
 ```
 
-## Project layout
+It exits with 0 when the check passes, 1 when it fails and 2 for invalid input. In GitHub Actions, for a spec stored in this repository as `openapi.yaml`:
 
-- `src/app/page.tsx` — Explorer UI, provider catalog cards, saved list
-- `src/app/reports.tsx` — OpenAPI and Visual Identity report rendering
-- `src/core/catalog.js` — provider definitions: URL patterns, request builders, policy notes
-- `src/core/requests.ts` — URL matching and snippet generation
-- `src/core/spec.js` — OpenAPI/Swagger parsing
-- `src/core/identity.js`, `src/core/capture.js` — stylesheet and inspector-report analysis
-- `src/app/favicon.ico`, `src/app/icon.svg` — tab icon, picked up via Next.js file conventions
-- `public/inspector.js` — standalone script you run in a page's console to produce the Visual Identity report
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- uses: actions/setup-node@v4
+  with:
+    node-version: 24
+- run: npm ci
+- run: git show origin/${{ github.base_ref }}:openapi.yaml > /tmp/old.yaml
+- run: node bin/one-api.mjs diff /tmp/old.yaml openapi.yaml
+```
 
-## Database scaffolding is unused
+### Generate a client or Postman collection
 
-`src/db/`, `src/app/api/health/route.ts`, `drizzle.config.json` and the `drizzle-orm`, `pg` and `dotenv` dependencies come from the starter template. The UI never reads or writes a database. `GET /api/health` pings Postgres and returns `{"ok":true}` only when `DATABASE_URL` points at a reachable database, and 500 otherwise. Removing all of it would not change what the app does.
+Import a spec in **Explorer**, then choose **TypeScript client** or **Postman**. The client is one file with no dependencies. The CLI writes to standard output:
+
+```bash
+node bin/one-api.mjs client openapi.yaml > client.ts
+node bin/one-api.mjs postman openapi.yaml > collection.json
+```
+
+### Try a public API from a URL
+
+Paste a URL from one of the 29 catalog providers to get requests for that page as cURL, JavaScript, Python or HTTP. **Send request** runs one and shows the status, timing and response, with TypeScript types inferred from the JSON.
+
+### Document a visual identity
+
+Paste CSS, or a report from `public/inspector.js`, to get an inventory of colors, typography, spacing, shape and motion.
+
+## Privacy
+
+- Specs, stylesheets and reports stay in the browser tab.
+- Nothing is sent until you press **Send request**, and then it goes directly to that provider.
+- API keys stay in memory and are never added to snippets.
+- Saved providers and the theme are kept in `localStorage`.
+
+The production Content Security Policy allows HTTPS connections so that requests can reach providers.
+
+## Limits
+
+- External `$ref` files are not loaded. Contract checks report how many references were skipped.
+- The contract check compares specs, not the behavior of a running API.
+- Some providers block browser requests (CORS). Use the generated snippet for those.
+- Spec files can be up to 5 MiB in the app. The imported operation list stops at 2,500 operations.
+- Rate-limit notes can go out of date. Check the linked provider policy before automating.
+
+## Development
+
+Requires Node.js 20.9 or later.
+
+```bash
+npm ci
+npm run dev
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+| Path | Purpose |
+| --- | --- |
+| `src/core/contract.mjs` | Contract comparison and Markdown report |
+| `src/core/export.mjs` | TypeScript and Postman generation |
+| `src/core/infer.mjs` | Types from JSON responses |
+| `src/core/catalog.js` | Provider definitions |
+| `src/core/spec.js` | Operation summaries |
+| `src/core/identity.js`, `src/core/capture.js` | Visual identity analysis |
+| `src/app/` | User interface |
+| `bin/one-api.mjs` | Command line |
+| `tests/core.test.mjs` | Tests |
+
+`src/db/`, `src/app/api/health/route.ts` and `drizzle.config.json` come from the original starter and are not used by the app.

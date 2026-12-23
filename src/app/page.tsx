@@ -17,6 +17,7 @@ import {
   ExternalLink,
   FileUp,
   Gamepad2,
+  GitCompare,
   Globe,
   GraduationCap,
   KeyRound,
@@ -55,7 +56,10 @@ import {
   SiHomebrew,
 } from "react-icons/si";
 import { catalog, match, Operation, snippet } from "@/core/requests";
-import { Reports, importSpec, Report, Visual, saveFile } from "./reports";
+import { Reports, importSpec, Report, Visual } from "./reports";
+import { Contracts } from "./contracts";
+import { saveFile } from "./files";
+import { placeholders, Runner, secretFields } from "./runner";
 const brands = [
   SiGithub,
   SiYoutube,
@@ -169,8 +173,14 @@ const cards = Object.entries(catalog).map(([key, [name, sample]], i) => ({
     )[key] || "No auth",
   count: match(sample).ops.length,
 }));
-const tabs = ["Explorer", "Visual Identity", "Saved"];
-const hashes = ["", "#visual", "#saved"];
+const tabs = ["Explorer", "Visual Identity", "Saved", "Contracts"];
+const hashes = ["", "#visual", "#saved", "#contracts"];
+const navigation = [
+  { id: 0, Icon: CodeXml },
+  { id: 3, Icon: GitCompare },
+  { id: 1, Icon: Palette },
+  { id: 2, Icon: Bookmark },
+];
 export default function Home() {
   const [tab, setTab] = useState(0),
     [dark, setDark] = useState(false),
@@ -308,21 +318,22 @@ export default function Home() {
             One API
           </button>
           <nav>
-            {[CodeXml, Palette, Bookmark].map((Icon, i) => (
+            {navigation.map(({ id, Icon }) => (
               <button
-                className={i === tab ? "active" : ""}
-                key={i}
-                onClick={() => navigate(i)}
+                className={id === tab ? "active" : ""}
+                aria-current={id === tab ? "page" : undefined}
+                key={id}
+                onClick={() => navigate(id)}
               >
                 <Icon />
-                {tabs[i]}
+                {tabs[id]}
               </button>
             ))}
           </nav>
           <div className="utilities">
             <button className="local" onClick={() => help.current?.showModal()}>
               <ShieldCheck />
-              Local only
+              Local first
             </button>
             <button
               className="icon"
@@ -349,6 +360,8 @@ export default function Home() {
       <main className="wrap">
         {tab === 1 ? (
           <Visual {...props} />
+        ) : tab === 3 ? (
+          <Contracts copy={copy} />
         ) : (
           <>
             {tab === 0 && !report && (
@@ -356,7 +369,7 @@ export default function Home() {
                 {!data && (
                   <>
                     <h1>API Explorer</h1>
-                    <p>Turn a website URL into ready-to-use API requests.</p>
+                    <p>Turn a website URL into API requests you can run.</p>
                   </>
                 )}
                 <form
@@ -569,20 +582,23 @@ export default function Home() {
         <h3>Explore a URL</h3>
         <p>
           Press Ctrl or ⌘ + K to focus the URL field. Choose a provider to load
-          its example. Requests are generated from the local catalog, never
-          sent. Check the official docs and replace placeholders in your client.
+          its example. Send request calls the provider directly from your
+          browser. Some providers block browser requests, so use the snippet for
+          those.
         </p>
-        <h3>Import & compare</h3>
+        <h3>Import & check</h3>
         <p>
-          Import a Swagger 2.0 or OpenAPI 3.x JSON or YAML file up to 5 MiB.
-          Compare a second file to see differences in operation summaries.
-          External references are not loaded.
+          Import a Swagger 2.0 or OpenAPI 3.x JSON or YAML file up to 5 MiB to
+          export a TypeScript client or Postman collection. Contracts compares
+          two versions and flags breaking changes. External references are not
+          loaded.
         </p>
-        <h3>Local only</h3>
+        <h3>Local first</h3>
         <p>
-          URLs, files and visual reports are processed in this tab. Only saved
-          provider names and theme preferences persist in browser storage. Links
-          open external sites. Review exports before sharing.
+          Files and visual reports stay in this tab. Nothing is sent until you
+          press Send request, and then only to that provider. API keys stay in
+          memory and are never added to snippets. Only saved provider names and
+          your theme persist in browser storage.
         </p>
         <a
           href="https://github.com/datakid/one-api"
@@ -611,16 +627,26 @@ function Requests({
   copy: (s: string) => void;
 }) {
   const [lang, setLang] = useState("cURL"),
-    [params, setParams] = useState<Record<string, string>>({});
+    [params, setParams] = useState<Record<string, string>>({}),
+    [secret, setSecret] = useState("");
   const { name, auth, rules, policy, ops } = data;
   const fields = [
-    ...new Set(ops.flatMap((o) => o[1].match(/\{[\w]+\}/g) || [])),
-  ].filter((k) => k !== "{API_KEY}");
+    ...new Set(ops.flatMap((o) => placeholders(o[1] + "\n" + (o[3] || "")))),
+  ];
+  const publicFields = fields.filter((k) => !secretFields.includes(k));
+  const secretField = fields.find((k) => secretFields.includes(k));
+  function fill(op: Operation): Operation {
+    return [
+      op[0],
+      op[1].replace(/\{[\w-]+\}/g, (k) =>
+        params[k] ? encodeURIComponent(params[k]) : k,
+      ),
+      op[2],
+      op[3]?.replace(/\{[\w-]+\}/g, (k) => params[k] || k),
+    ];
+  }
   function format(op: Operation) {
-    const url = op[1].replace(/\{[\w]+\}/g, (k) =>
-      params[k] ? encodeURIComponent(params[k]) : k,
-    );
-    return snippet([op[0], url, op[2], op[3]], lang);
+    return snippet(fill(op), lang);
   }
   const text = [
     name,
@@ -652,12 +678,26 @@ function Requests({
           </a>
         </p>
         <p>
-          IDs are inferred, not verified. Replace any remaining placeholders in
-          your client.
+          IDs are inferred, not verified. Fill in the placeholders below to
+          complete the snippets and send requests.
         </p>
-        {!!fields.length && (
+        {secretField && (
           <div className="line">
-            {fields.map((k) => (
+            <input
+              className="search"
+              type="password"
+              autoComplete="off"
+              aria-label={secretField}
+              placeholder={secretField}
+              value={secret}
+              onChange={(e) => setSecret(e.target.value.trim())}
+            />
+            <span>Used only when you send. Never added to snippets.</span>
+          </div>
+        )}
+        {!!publicFields.length && (
+          <div className="line">
+            {publicFields.map((k) => (
               <input
                 key={k}
                 className="search"
@@ -694,6 +734,12 @@ function Requests({
             </button>
           </div>
           <pre>{format(op)}</pre>
+          <Runner
+            key={fill(op).join("\n")}
+            op={fill(op)}
+            secret={secret}
+            copy={copy}
+          />
         </div>
       ))}
     </>

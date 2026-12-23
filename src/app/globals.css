@@ -198,15 +198,16 @@ nav button.active:after {
   margin: 32px 0 0;
   border-radius: 23px;
   overflow: hidden;
-  background: #ebe8fb url(/landscape.jpg) center/cover no-repeat;
+  background: #ebe8fb radial-gradient(circle at 90% 20%, #8f7cf36b, transparent 60%) center/cover no-repeat;
   padding: 44px 4.2% 39px;
   color: #1b1933;
   box-shadow: inset 0 0 0 1px #5e488008;
 }
 .dark .hero {
+  background-color: #211f38;
   background-image:
     linear-gradient(90deg, #282442 6%, #29264ce8 33%, #29214942 90%),
-    url(/landscape.jpg);
+    radial-gradient(circle at 90% 20%, #8f7cf36b, transparent 60%);
   color: var(--ink);
 }
 h1 {
@@ -626,6 +627,83 @@ textarea {
 .reports {
   padding-top: 18px;
 }
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+.versions .line {
+  margin: 0;
+}
+.versions textarea {
+  height: 280px;
+  margin: 12px 0 20px;
+}
+.findings {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+.findings li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.6;
+}
+.findings code {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+}
+.level {
+  flex: none;
+  min-width: 70px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 560;
+  text-align: center;
+  color: #84601e;
+  background: #fff4da;
+}
+.level.breaking {
+  color: #a82742;
+  background: #ffebef;
+}
+.level.safe {
+  color: #187962;
+  background: #e8f8f2;
+}
+.dark .level {
+  color: #ffda8a;
+  background: #463824;
+}
+.dark .level.breaking {
+  color: #ffb3c1;
+  background: #4d2632;
+}
+.dark .level.safe {
+  color: #83e0c4;
+  background: #203e39;
+}
+.runner > .line {
+  margin-bottom: 0;
+}
+.toggle .wide {
+  padding: 0 11px;
+}
+.response {
+  max-height: 420px;
+  overflow: auto;
+  margin-bottom: 0;
+}
 .swatches {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -769,6 +847,13 @@ dialog h3 {
   }
 }
 @media (max-width: 620px) {
+  .versions {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  nav .lucide {
+    display: none;
+  }
   .wrap {
     width: 91%;
   }
@@ -809,12 +894,12 @@ dialog h3 {
   .hero:not(.short) {
     background-image:
       linear-gradient(160deg, #eeeafa 12%, #eeeafa80 55%, transparent 78%),
-      url(/landscape.jpg);
+      radial-gradient(circle at 90% 20%, #8f7cf36b, transparent 60%);
   }
   .dark .hero:not(.short) {
     background-image:
       linear-gradient(160deg, #25233c 14%, #25233ca0 65%, transparent),
-      url(/landscape.jpg);
+      radial-gradient(circle at 90% 20%, #8f7cf36b, transparent 60%);
   }
   .hero.visual {
     padding-bottom: 32px;

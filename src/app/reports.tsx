@@ -1,76 +1,47 @@
 import { useRef, useState } from "react";
-import { Copy, Download, FileUp, GitCompare, Search } from "lucide-react";
+import {
+  Braces,
+  Copy,
+  Download,
+  FileUp,
+  GitCompare,
+  Search,
+  Send,
+} from "lucide-react";
 import { identity } from "@/core/identity";
 import { analyze, buildSpec, normalizeColor, cssColor } from "@/core/capture";
 import { readSpec } from "@/core/spec";
+import { diffContracts } from "@/core/contract.mjs";
+import { postmanCollection, typescriptClient } from "@/core/export.mjs";
+import { Contract, ContractResult } from "./contracts";
+import { parseSpec, saveFile } from "./files";
 export type Report = {
   title: string;
   note: string;
   blocks: string[][];
   colors?: string[];
-  spec?: boolean;
+  doc?: unknown;
 };
 type Props = { copy: (s: string) => void; notify: (s: string) => void };
-export function saveFile(text: string, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
-  );
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-}
 export async function importSpec(file: File): Promise<Report> {
   if (file.size > 5242880)
     throw Error("Select a JSON or YAML file up to 5 MiB.");
-  const raw = await file.text();
-  let doc;
-  try {
-    doc = JSON.parse(raw);
-  } catch {
-    try {
-      doc = (await import("yaml")).parse(raw, { maxAliasCount: 20 });
-    } catch {
-      throw Error(
-        "Could not read the file. Choose valid OpenAPI JSON or YAML.",
-      );
-    }
-  }
+  const doc = await parseSpec(await file.text());
   const { title, version, blocks, skipped } = readSpec(doc);
   return {
     title,
     blocks,
-    spec: true,
-    note: `${blocks.length} operations · Specification ${version}. ${skipped ? skipped + " paths skipped. " : ""}Local summaries only. External references, server URLs and examples are omitted.`,
-  };
-}
-function compare(a: Report, b: Report): Report {
-  const old = new Map(a.blocks.map(([k, v]) => [k, v])),
-    next = new Map(b.blocks.map(([k, v]) => [k, v]));
-  const blocks: string[][] = [];
-  for (const [k, v] of next) {
-    if (!old.has(k)) blocks.push(["Added · " + k, v]);
-    else if (old.get(k) !== v)
-      blocks.push([
-        "Changed · " + k,
-        "Before\n" + old.get(k) + "\n\nAfter\n" + v,
-      ]);
-  }
-  for (const [k, v] of old)
-    if (!next.has(k)) blocks.push(["Removed · " + k, v]);
-  return {
-    title: a.title + " → " + b.title,
-    blocks,
-    note: `${blocks.length} differences in operation summaries. This is not a complete schema or compatibility check.`,
+    doc,
+    note: `${blocks.length} operations · Specification ${version}. ${skipped ? skipped + " paths skipped. " : ""}External references are not loaded.`,
   };
 }
 export function Reports({ report, copy }: { report: Report } & Props) {
-  const [diff, setDiff] = useState<Report | null>(null),
+  const [diff, setDiff] = useState<Contract | null>(null),
     [error, setError] = useState(""),
     [search, setSearch] = useState(""),
     [limit, setLimit] = useState(50);
   const input = useRef<HTMLInputElement>(null);
-  const { title, note, blocks, colors } = diff || report;
+  const { title, note, blocks, colors } = report;
   const text = [
     "# " + title,
     note,
@@ -79,23 +50,58 @@ export function Reports({ report, copy }: { report: Report } & Props) {
   const filtered = blocks.filter((o) =>
     o.join(" ").toLowerCase().includes(search.trim().toLowerCase()),
   );
+  function download(build: () => string, name: string, type?: string) {
+    try {
+      saveFile(build(), name, type);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  if (diff)
+    return (
+      <>
+        <div className="line">
+          <button className="btn" onClick={() => setDiff(null)}>
+            Show original
+          </button>
+        </div>
+        <ContractResult result={diff} copy={copy} />
+      </>
+    );
   return (
     <section className="reports">
       <div className="line">
         <h2>{title}</h2>
-        {report.spec && (
-          <button
-            className="btn"
-            onClick={() => {
-              if (diff) {
-                setDiff(null);
-                setSearch("");
-              } else input.current?.click();
-            }}
-          >
-            <GitCompare />
-            {diff ? "Show original" : "Compare spec"}
-          </button>
+        {!!report.doc && (
+          <>
+            <button className="btn" onClick={() => input.current?.click()}>
+              <GitCompare />
+              Check new version
+            </button>
+            <button
+              className="btn"
+              onClick={() =>
+                download(() => typescriptClient(report.doc), "client.ts")
+              }
+            >
+              <Braces />
+              TypeScript client
+            </button>
+            <button
+              className="btn"
+              onClick={() =>
+                download(
+                  () => JSON.stringify(postmanCollection(report.doc), null, 2),
+                  "postman-collection.json",
+                  "application/json",
+                )
+              }
+            >
+              <Send />
+              Postman
+            </button>
+          </>
         )}
         <button className="btn" onClick={() => copy(text)}>
           <Copy />
@@ -116,9 +122,10 @@ export function Reports({ report, copy }: { report: Report } & Props) {
           e.target.value = "";
           if (!f) return;
           try {
-            setDiff(compare(report, await importSpec(f)));
+            if (f.size > 5242880)
+              throw Error("Select a JSON or YAML file up to 5 MiB.");
+            setDiff(diffContracts(report.doc, await parseSpec(await f.text())));
             setError("");
-            setSearch("");
           } catch (e) {
             setError((e as Error).message);
           }
